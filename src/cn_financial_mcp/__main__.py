@@ -37,8 +37,8 @@ def main():
     from .server import mcp
 
     if args.http:
-        mcp._host = args.host
-        mcp._port = args.port
+        mcp.settings.host = args.host
+        mcp.settings.port = args.port
         mcp.run(transport="sse")
     else:
         mcp.run(transport="stdio")

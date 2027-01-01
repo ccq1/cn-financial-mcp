@@ -91,3 +91,36 @@ class TestServerSetup:
         """Verify tool counts match the plan: 8+12+14+8 = 42."""
         tools = mcp_server._tool_manager._tools
         assert len(tools) == 8 + 12 + 14 + 8
+
+
+class TestDockerAndCliEntrypoint:
+    def test_cli_http_sets_mcp_settings_host_and_port(self, monkeypatch):
+        from types import SimpleNamespace
+        from unittest.mock import MagicMock
+        import sys
+
+        from cn_financial_mcp import __main__ as cli_main
+        import cn_financial_mcp.server as server_mod
+
+        fake_settings = SimpleNamespace(host="127.0.0.1", port=8000)
+        fake_mcp = SimpleNamespace(settings=fake_settings, run=MagicMock())
+
+        monkeypatch.setattr(server_mod, "mcp", fake_mcp)
+        monkeypatch.setattr(
+            sys,
+            "argv",
+            ["cn_financial_mcp", "--http", "--host", "0.0.0.0", "--port", "9123"],
+        )
+
+        cli_main.main()
+
+        assert fake_mcp.settings.host == "0.0.0.0"
+        assert fake_mcp.settings.port == 9123
+        fake_mcp.run.assert_called_once_with(transport="sse")
+
+    def test_docker_compose_healthcheck_uses_sse_endpoint(self):
+        from pathlib import Path
+
+        dc_text = (Path(__file__).resolve().parent.parent / "docker-compose.yml").read_text(encoding="utf-8")
+        assert "http://localhost:8000/sse" in dc_text
+        assert "http://localhost:8000/mcp" not in dc_text
